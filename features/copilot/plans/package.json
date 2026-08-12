@@ -1,0 +1,18 @@
+{
+  "name": "revenue-log",
+  "version": "0.1.0",
+  "description": "Simple revenue log module for features/copilot/plans",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "dev": "ts-node src/cli.ts"
+  },
+  "keywords": [],
+  "author": "hassanmohamedhm168-sudo",
+  "license": "MIT",
+  "devDependencies": {
+    "ts-node": "^10.9.1",
+    "typescript": "^5.0.0"
+  }
+}
