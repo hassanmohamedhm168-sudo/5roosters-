@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useState, type JSX } from "react";
+import { SiteFooter } from "./site-footer";
+import { SiteHeader } from "./site-header";
+import { ManagementPanel } from "./management-panel";
+import { VisitDashboard } from "./visit-dashboard";
+import { VisitLog } from "./visit-log";
+import { MonthlyReport } from "./monthly-report";
+import type { AreaManager, BranchVisit, RestaurantBranch } from "./types";
+
+const STORAGE_KEY = "branch-visits-dashboard";
+
+const initialManagers: AreaManager[] = [
+  { id: "manager-north", name: "سارة العتيبي" },
+  { id: "manager-central", name: "خالد الشمري" },
+  { id: "manager-west", name: "نورة الحربي" },
+];
+
+const initialBranches: RestaurantBranch[] = [
+  { id: "branch-olaya", name: "فرع العليا", areaManagerId: "manager-central" },
+  { id: "branch-nakheel", name: "فرع النخيل", areaManagerId: "manager-north" },
+  { id: "branch-corniche", name: "فرع الكورنيش", areaManagerId: "manager-west" },
+  { id: "branch-tahlia", name: "فرع التحلية", areaManagerId: "manager-west" },
+];
+
+const initialVisits: BranchVisit[] = [
+  {
+    id: "visit-1",
+    branchId: "branch-olaya",
+    areaManagerId: "manager-central",
+    date: "2026-10-09",
+    rating: "مرضٍ",
+    notes: "مستوى الخدمة ممتاز، وتم الالتزام بمعايير النظافة.",
+  },
+  {
+    id: "visit-2",
+    branchId: "branch-nakheel",
+    areaManagerId: "manager-north",
+    date: "2026-10-09",
+    rating: "غير مرضٍ",
+    notes: "تأخر في تجهيز الطلبات؛ تمت مناقشة خطة التحسين مع الفريق.",
+  },
+  {
+    id: "visit-3",
+    branchId: "branch-corniche",
+    areaManagerId: "manager-west",
+    date: "2026-10-08",
+    rating: "سيئ جدًا",
+    notes: "تكررت ملاحظات النظافة ونقص بعض المستلزمات الأساسية.",
+  },
+];
+
+interface PersistedData {
+  visits: BranchVisit[];
+  branches: RestaurantBranch[];
+  managers: AreaManager[];
+  chainManagerName: string;
+}
+
+function createId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getLocalDate(): string {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export default function HomePage(): JSX.Element {
+  const [visits, setVisits] = useState<BranchVisit[]>(initialVisits);
+  const [branches, setBranches] = useState<RestaurantBranch[]>(initialBranches);
+  const [managers, setManagers] = useState<AreaManager[]>(initialManagers);
+  const [chainManagerName, setChainManagerName] = useState("عبدالله السالم");
+  const [selectedDate, setSelectedDate] = useState("2026-10-09");
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [visitOnlyMode, setVisitOnlyMode] = useState(false);
+
+  useEffect(() => {
+    setVisitOnlyMode(new URLSearchParams(window.location.search).get("mode") === "visit");
+    try {
+      const storedData = window.localStorage.getItem(STORAGE_KEY);
+      if (storedData) {
+        const parsed = JSON.parse(storedData) as Partial<PersistedData>;
+        if (Array.isArray(parsed.visits)) setVisits(parsed.visits);
+        if (Array.isArray(parsed.branches)) setBranches(parsed.branches);
+        if (Array.isArray(parsed.managers)) setManagers(parsed.managers);
+        if (typeof parsed.chainManagerName === "string") {
+          setChainManagerName(parsed.chainManagerName);
+        }
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+
+    setSelectedDate(getLocalDate());
+    setHasLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoaded) return;
+
+    const data: PersistedData = {
+      visits,
+      branches,
+      managers,
+      chainManagerName,
+    };
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      return;
+    }
+  }, [hasLoaded, visits, branches, managers, chainManagerName]);
+
+  function addVisit(visit: Omit<BranchVisit, "id">): void {
+    setVisits((currentVisits) => [
+      { ...visit, id: createId("visit") },
+      ...currentVisits,
+    ]);
+  }
+
+  function addBranch(name: string, areaManagerId: string): void {
+    setBranches((currentBranches) => [
+      { id: createId("branch"), name, areaManagerId },
+      ...currentBranches,
+    ]);
+  }
+
+  function renameBranch(branchId: string, name: string): void {
+    setBranches((currentBranches) =>
+      currentBranches.map((branch) =>
+        branch.id === branchId ? { ...branch, name } : branch,
+      ),
+    );
+  }
+
+  function addManager(name: string): void {
+    setManagers((currentManagers) => [
+      { id: createId("manager"), name },
+      ...currentManagers,
+    ]);
+  }
+
+  function renameManager(managerId: string, name: string): void {
+    setManagers((currentManagers) =>
+      currentManagers.map((manager) =>
+        manager.id === managerId ? { ...manager, name } : manager,
+      ),
+    );
+  }
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-background text-foreground">
+      {!visitOnlyMode && <SiteHeader />}
+      <main>
+        {!visitOnlyMode && <div className="bg-muted">
+          <VisitDashboard
+            visits={visits}
+            branches={branches}
+            selectedDate={selectedDate}
+            onDateChange={setSelectedDate}
+          />
+        </div>}
+
+        <div className="bg-muted">
+          <VisitLog
+            visits={visits}
+            branches={branches}
+            managers={managers}
+            onAddVisit={addVisit}
+          />
+        </div>
+
+        {!visitOnlyMode && <MonthlyReport branches={branches} visits={visits} />}
+
+        {!visitOnlyMode && <ManagementPanel
+          branches={branches}
+          managers={managers}
+          chainManagerName={chainManagerName}
+          onAddBranch={addBranch}
+          onRenameBranch={renameBranch}
+          onAddManager={addManager}
+          onRenameManager={renameManager}
+          onChangeChainManager={setChainManagerName}
+        />}
+      </main>
+      {!visitOnlyMode && <SiteFooter />}
+    </div>
+  );
+}
